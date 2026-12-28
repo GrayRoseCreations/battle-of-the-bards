@@ -108,8 +108,16 @@ test('Counter-Song ends Seduce, for either side', () => {
   assert.ok(back.log.some((l) => l.startsWith("Player 2's Fighter hits Player 1's")), 'it fights for its owner again this round');
 });
 
+test("Seduce can't take the enemy's last living hero", () => {
+  const down = (...roles: (typeof ROLES)[number][]) => fresh((x) => { fell(0, 'fighter')(x); fell(1, ...roles)(x); });
+  assert.equal(targetsFor(down('rogue', 'wizard'), 0, 'seduce').length, 1);
+  assert.deepEqual(targetsFor(down('rogue', 'wizard', 'cleric'), 0, 'seduce'), []);
+});
+
 test('a Bard is safe while its last living hero is seduced', () => {
-  const m = pass(play(fresh((x) => { fell(0, 'fighter')(x); fell(1, 'rogue', 'wizard', 'cleric')(x); }), 'seduce', ref(1, 'fighter')));
+  const taken = play(fresh((x) => { fell(0, 'fighter')(x); fell(1, 'rogue', 'wizard')(x); }), 'seduce', ref(1, 'fighter'));
+  fell(1, 'cleric')(taken);
+  const m = pass(taken);
   assert.equal(m.winner, null);
   assert.equal(m.players[1].bard, 2);
   assert.ok(m.log.some((l) => l.includes('no one to attack')));

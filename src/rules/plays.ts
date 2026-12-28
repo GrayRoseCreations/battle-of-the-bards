@@ -18,7 +18,8 @@ export function targetsFor(match: Match, player: PlayerId, card: CardId): (UnitR
     }
     case 'reprise': return fallen(match, player).map((hero) => ({ owner: player, hero }));
     case 'encore': return fallen(match, player).length && theirs.length - mine.length >= 2 ? [null] : [];
-    case 'seduce': return fallen(match, player)
+    // The enemy's last living hero can't be seduced.
+    case 'seduce': return theirs.filter((f) => f.owner === other(player)).length < 2 ? [] : fallen(match, player)
       .filter((role) => fighting(match, other(player), role)?.owner === other(player))
       .map((hero) => ({ owner: other(player), hero }));
   }
