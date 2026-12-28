@@ -20,7 +20,7 @@ export const HEROES: Readonly<Record<HeroId, Hero>> = {
     ability: { name: 'Guard', text: 'Takes 2 less damage from every attack.' }
   },
   wizard: {
-    name: 'Wizard', health: 4, attack: 10, armor: 4, initiative: 2,
+    name: 'Wizard', health: 4, attack: 10, armor: 6, initiative: 2,
     ability: { name: 'Arcane Shield', text: 'Once a round, absorbs up to 4 damage for the first ally to take damage.' }
   },
   cleric: {

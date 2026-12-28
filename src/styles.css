@@ -67,6 +67,7 @@ details summary { min-height: 32px; cursor: pointer; }
 
 .sprite { flex: none; width: 64px; height: 64px; }
 .flip { transform: scaleX(-1); }
+.inverted img { filter: invert(1); }
 
 .stage { display: flex; justify-content: center; align-items: end; padding: 26px 4px 10px; border-radius: 16px; background: radial-gradient(ellipse at 50% 0, #7a4f8f 0, #3a2560 45%, #221a42 75%); border-bottom: 14px solid #6b4326; }
 .stage .sprite { flex: 0 1 72px; width: auto; height: auto; aspect-ratio: 1; }

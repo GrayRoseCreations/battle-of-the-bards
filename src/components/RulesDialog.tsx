@@ -26,7 +26,8 @@ function Summary() {
     <>
       <ul className="rules">
         <li><strong>Goal:</strong> bring the enemy Bard to 0 Health. A Bard can only be attacked once all 4 of its heroes are eliminated. A seduced hero is not eliminated.</li>
-        <li><strong>Each round:</strong> a coin flip picks who goes first. Both players draw a card, then each Bard plays one card or discards one.</li>
+        <li><strong>Each round:</strong> a coin flip picks who goes first. Both players draw a card, then each Bard plays one card.</li>
+        <li><strong>Swap:</strong> once a turn, before playing, you can discard up to 2 cards and draw the same number. If you still can't play anything, end your turn.</li>
         <li><strong>Then the heroes fight on their own,</strong> in this order: Rogue, Fighter, Wizard, Cleric.</li>
         <li><strong>Damage</strong> is Attack minus the target's Armor.</li>
         <li><strong>Targets:</strong> each hero attacks its own match first. If that hero is gone, it moves down its list. Each hero's list is below.</li>

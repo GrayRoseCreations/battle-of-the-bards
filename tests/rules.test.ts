@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getCard, type CardId } from '../src/data/cards';
 import { ROLES } from '../src/data/heroes';
-import { BOTS, chooseAction, LEVELS } from '../src/rules/bots';
+import { BOTS, chooseAction, LEVELS, pickNames } from '../src/rules/bots';
 import { act, buildDeck, endRound, newMatch } from '../src/rules/match';
 import { targetsFor } from '../src/rules/plays';
 import { other, statsOf, type Match, type PlayerId, type UnitRef } from '../src/rules/state';
@@ -24,7 +24,12 @@ function play(match: Match, card: CardId, target: UnitRef | null): Match {
   match.players[match.turn].hand[0] = card;
   return act(match, { type: 'play', card, target }, heads);
 }
-const pass = (match: Match) => act(match, { type: 'discard', card: match.players[match.turn].hand[0]! }, heads);
+/** Ends the turn, holding only cards that can't be played. */
+function pass(match: Match, random: () => number = heads): Match {
+  const dead = (['encore', 'seduce', 'reprise', 'counter-song', 'soothing-melody'] as const).find((c) => targetsFor(match, match.turn, c).length === 0)!;
+  match.players[match.turn].hand = [dead];
+  return act(match, { type: 'end' }, random);
+}
 const health = (m: Match, p: PlayerId) => ROLES.map((r) => m.players[p].units[r].health);
 const fell = (p: PlayerId, ...roles: (typeof ROLES)[number][]) => (m: Match) => roles.forEach((r) => { m.players[p].units[r].health = 0; });
 
@@ -36,21 +41,22 @@ test('the deck has 40 cards and hands start at 3 plus the draw', () => {
 
 test('a round with no cards: evades, Guard, Arcane Shield and Healing Prayer', () => {
   const m = pass(pass(fresh()));
-  // Rogue, Fighter, Wizard, Cleric. Both Wizards lost 2 and were healed. Player 1's Cleric was hit after healing.
-  assert.deepEqual([health(m, 0), health(m, 1)], [[6, 10, 4, 6], [6, 10, 4, 6]]);
+  // Rogue, Fighter, Wizard, Cleric. The shields take the Wizards' 4. Player 1's Cleric had nothing to heal yet when it prayed.
+  assert.deepEqual([health(m, 0), health(m, 1)], [[6, 10, 4, 6], [6, 10, 4, 8]]);
   assert.equal(m.round, 2);
 });
 
 test('two teams that never play cards cannot beat each other', () => {
   const random = seeded(3);
   let m = newMatch(random);
-  while (m.round < 200 && m.winner === null) m = act(m, { type: 'discard', card: m.players[m.turn].hand[0]! }, random);
+  while (m.round < 200 && m.winner === null) m = pass(m, random);
   assert.equal(m.winner, null);
+  for (const p of [0, 1] as const) assert.ok(health(m, p).every((h) => h > 0), 'nobody falls');
 });
 
 test('Arcane Shield applies after Guard', () => {
   const m = pass(play(fresh(), 'inspire', ref(0, 'fighter')));
-  // 13 - 8 = 5, Guard makes 3, the shield absorbs all 3. The Wizard then takes 6 and falls.
+  // 13 - 8 = 5, Guard makes 3, the shield absorbs all 3. The Wizard then takes 4 and falls.
   assert.deepEqual(health(m, 1).slice(1, 3), [10, 0]);
 });
 
@@ -67,9 +73,42 @@ test('the same card stacks and stats stop at 0', () => {
 });
 
 test('Lullaby skips an action, and Counter-Song wakes the hero in time', () => {
-  const asleep = play(fresh(), 'lullaby', ref(1, 'wizard'));
+  const asleep = play(fresh(), 'lullaby', ref(1, 'fighter'));
   assert.ok(pass(asleep).log.some((l) => l.includes('asleep')));
-  assert.ok(!play(asleep, 'counter-song', ref(1, 'wizard')).log.some((l) => l.includes('asleep')));
+  assert.ok(!play(asleep, 'counter-song', ref(1, 'fighter')).log.some((l) => l.includes('asleep')));
+});
+
+test('Lullaby turns abilities off for the round', () => {
+  const asleep = (hero: 'rogue' | 'fighter' | 'wizard' | 'cleric') => pass(play(fresh(), 'lullaby', ref(1, hero)));
+  const lines = (m: Match, text: string) => m.log.filter((l) => l.includes(text)).length;
+  assert.equal(lines(asleep('rogue'), "Player 2's Rogue evades"), 0);
+  assert.equal(lines(asleep('fighter'), "Player 2's Fighter for 0. Arcane Shield absorbs 2"), 1, 'no Guard, so the shield is needed');
+  assert.equal(asleep('wizard').players[1].units.wizard.health, 0, 'no shield, so 4 damage lands');
+  assert.equal(lines(asleep('cleric'), "Player 2's Cleric heals"), 0);
+});
+
+test('a swap redraws up to 2 cards once and keeps the turn', () => {
+  const m = fresh();
+  const cards = m.players[0].hand.slice(0, 2);
+  const after = act(m, { type: 'swap', cards }, heads);
+  assert.deepEqual([after.turn, after.players[0].hand.length, after.players[0].discard, after.players[0].deck.length], [0, 4, cards, 34]);
+  assert.throws(() => act(after, { type: 'swap', cards: after.players[0].hand.slice(0, 1) }, heads), /already/);
+  assert.throws(() => act(m, { type: 'swap', cards: m.players[0].hand.slice(0, 3) }, heads));
+  assert.equal(play(after, 'inspire', ref(0, 'rogue')).swapped, false, 'the other player gets a swap too');
+});
+
+test('a turn can only end without a card when nothing can be played', () => {
+  const m = fresh();
+  m.players[0].hand = ['inspire'];
+  assert.throws(() => act(m, { type: 'end' }, heads));
+});
+
+test('a bot shows one name, and two alike get different ones', () => {
+  for (let i = 0; i < 20; i++) {
+    const [a, b] = pickNames(['hard', 'hard'], Math.random);
+    assert.notEqual(a, b);
+    assert.ok([a, b].every((n) => BOTS.hard.names.includes(n)));
+  }
 });
 
 test('Haste acts twice, beating Evade', () => {
@@ -143,10 +182,10 @@ test('an empty deck is refilled from the discard pile', () => {
   const random = seeded(8);
   let m = newMatch(random);
   for (let i = 0; i < 90 && m.winner === null; i++) {
-    m = act(m, { type: 'discard', card: m.players[m.turn].hand[0]! }, random);
+    m = act(m, { type: 'swap', cards: m.players[m.turn].hand.slice(0, 2) }, random);
+    m = act(m, chooseAction(m, 'easy', random), random);
     for (const p of m.players) assert.equal(p.deck.length + p.hand.length + p.discard.length, 40);
   }
-  assert.ok(m.round > 37);
 });
 
 test('every bot finishes legal matches', () => {

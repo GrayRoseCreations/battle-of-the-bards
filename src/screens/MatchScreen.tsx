@@ -3,8 +3,8 @@ import { CardFace } from '../components/CardFace';
 import { TeamRow } from '../components/TeamRow';
 import { getCard } from '../data/cards';
 import { HEROES } from '../data/heroes';
-import { BOTS, chooseAction } from '../rules/bots';
-import { act, newMatch, type Action } from '../rules/match';
+import { chooseAction, pickNames } from '../rules/bots';
+import { act, MAX_SWAP, newMatch, type Action } from '../rules/match';
 import { legalPlays, targetsFor } from '../rules/plays';
 import { other, type PlayerId, type UnitRef } from '../rules/state';
 import { loadMatch, saveMatch, type SavedMatch, type Speed } from '../savedMatch';
@@ -30,9 +30,12 @@ function Table({ saved, onChange }: { saved: SavedMatch; onChange: (next: SavedM
   const waiting = !step && match.winner === null;
 
   const send = (action: Action) => {
-    onChange({ ...saved, match: act(match, action, Math.random) });
-    setShown(0);
-    setHolder(null);
+    const next = act(match, action, Math.random);
+    onChange({ ...saved, match: next });
+    // Your own swap needs no replay, and you keep the device.
+    const ownSwap = action.type === 'swap' && seat === 'human';
+    setShown(ownSwap ? next.steps.length : 0);
+    if (!ownSwap) setHolder(null);
   };
 
   useEffect(() => {
@@ -61,11 +64,12 @@ function Table({ saved, onChange }: { saved: SavedMatch; onChange: (next: SavedM
   }
 
   const choosing = waiting && seat === 'human';
-  const viewer: PlayerId = choosing ? match.turn : 0;
+  // On a shared device, a round is shown from the side of whoever just played.
+  const viewer: PlayerId = choosing ? match.turn : sharing ? match.steps[0]?.actor?.owner ?? 0 : 0;
   const board = step?.board ?? match.players;
   const names = match.names.map((name, i) => {
     const s = seats[i]!;
-    return s === 'human' ? name : `${name}, ${BOTS[s].title}`;
+    return s === 'human' ? name : `${name} (${s[0]!.toUpperCase() + s.slice(1)} bot)`;
   }) as [string, string];
   // The round number moves on before its last events are shown.
   const roundEnds = step && match.steps.some((s) => s.actor && s.actor.hero !== 'bard') && match.winner === null;
@@ -99,7 +103,7 @@ function Table({ saved, onChange }: { saved: SavedMatch; onChange: (next: SavedM
       {!step && match.winner !== null && (
         <div className="halves">
           <a className="button" href="#lobby">Lobby</a>
-          <button type="button" className="primary" onClick={() => { onChange({ ...saved, match: newMatch(Math.random, match.names) }); setShown(0); setHolder(null); }}>Play again</button>
+          <button type="button" className="primary" onClick={() => { onChange({ ...saved, match: newMatch(Math.random, pickNames(seats, Math.random)) }); setShown(0); setHolder(null); }}>Play again</button>
         </div>
       )}
       {log}
@@ -114,6 +118,8 @@ function Choose({ saved: { match }, player, names, send, log }: ChooseProps) {
   const [picked, setPicked] = useState<number | null>(null);
   const [target, setTarget] = useState<UnitRef | null>(null);
   const { hand, deck, discard } = match.players[player];
+  const [swapping, setSwapping] = useState<readonly number[] | null>(null);
+  const stuck = legalPlays(match, player).length === 0;
   const card = picked === null ? null : hand[picked]!;
   const targets = card ? targetsFor(match, player, card) : [];
   const wholeTeam = targets[0] === null;
@@ -122,14 +128,22 @@ function Choose({ saved: { match }, player, names, send, log }: ChooseProps) {
   const timeUp = () => {
     const plays = legalPlays(match, player);
     const play = plays[Math.floor(Math.random() * plays.length)];
-    send(play ? { type: 'play', ...play } : { type: 'discard', card: hand[0]! });
+    send(play ? { type: 'play', ...play } : { type: 'end' });
   };
   const seconds = useCountdown(TURN_SECONDS, timeUp);
 
-  const pick = (index: number) => { setPicked(index === picked ? null : index); setTarget(null); };
+  const startSwap = (on: boolean) => { setSwapping(on ? [] : null); setPicked(null); setTarget(null); };
+  const pick = (index: number) => {
+    if (swapping) {
+      setSwapping(swapping.includes(index) ? swapping.filter((i) => i !== index) : [...swapping, index].slice(-MAX_SWAP));
+      return;
+    }
+    setPicked(index === picked ? null : index); setTarget(null);
+  };
   const where = target ? ` on ${target.owner === player ? 'your' : 'enemy'} ${HEROES[target.hero].name}` : '';
-  const help = !card ? 'Pick a card to play.'
-    : targets.length === 0 ? `${getCard(card).name} can't be played right now. You can discard it.`
+  const help = swapping ? `Tap up to ${MAX_SWAP} cards to discard and redraw.`
+    : !card ? (stuck ? (match.swapped ? 'Nothing can be played. End your turn.' : 'Nothing can be played. Swap cards or end your turn.') : 'Pick a card to play.')
+    : targets.length === 0 ? `${getCard(card).name} can't be played right now.`
       : wholeTeam || target ? `Ready to play ${getCard(card).name}${where}.`
         : `Tap an outlined hero for ${getCard(card).name}.`;
   const row = { board: match.players, targets, picked: target, onPick: setTarget };
@@ -143,15 +157,28 @@ function Choose({ saved: { match }, player, names, send, log }: ChooseProps) {
       <ul className="hand">
         {hand.map((id, index) => (
           <li key={index}>
-            <button type="button" className={`card ${getCard(id).kind}${targetsFor(match, player, id).length ? '' : ' blocked'}`} aria-pressed={index === picked} onClick={() => pick(index)}>
+            <button type="button" className={`card ${getCard(id).kind}${swapping || targetsFor(match, player, id).length ? '' : ' blocked'}`} aria-pressed={swapping ? swapping.includes(index) : index === picked} onClick={() => pick(index)}>
               <CardFace card={getCard(id)} />
             </button>
           </li>
         ))}
       </ul>
       <div className="halves">
-        <button type="button" className="quiet" disabled={!card} onClick={() => send({ type: 'discard', card: card! })}>Discard</button>
-        <button type="button" className="primary" disabled={!canPlay} onClick={() => send({ type: 'play', card: card!, target })}>Play card</button>
+        {swapping ? (
+          <>
+            <button type="button" className="quiet" onClick={() => startSwap(false)}>Cancel</button>
+            <button type="button" className="primary" disabled={swapping.length === 0} onClick={() => { startSwap(false); send({ type: 'swap', cards: swapping.map((i) => hand[i]!) }); }}>
+              Swap {swapping.length || ''} {swapping.length === 1 ? 'card' : 'cards'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="quiet" disabled={match.swapped} onClick={() => startSwap(true)}>{match.swapped ? 'Swap used' : 'Swap cards'}</button>
+            {stuck
+              ? <button type="button" className="primary" onClick={() => send({ type: 'end' })}>End turn</button>
+              : <button type="button" className="primary" disabled={!canPlay} onClick={() => send({ type: 'play', card: card!, target })}>Play card</button>}
+          </>
+        )}
       </div>
       <p className="muted center">Deck {deck.length} · Discard pile {discard.length}</p>
       {log}

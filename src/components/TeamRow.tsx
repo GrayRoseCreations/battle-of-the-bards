@@ -5,7 +5,9 @@ import { fighting, statsOf, type Board, type PlayerId, type Step, type UnitRef }
 import { HeroSprite } from './HeroSprite';
 
 interface Props {
-  board: Board; side: PlayerId; name: string; top?: boolean;
+  board: Board; side: PlayerId; name: string;
+  /** The viewer's opponent. Their heroes have inverted colors, even while seduced. */
+  top?: boolean;
   /** The event being shown. */
   step?: Step;
   targets?: readonly (UnitRef | null)[];
@@ -30,7 +32,7 @@ export function TeamRow({ board, side, name, top = false, step, targets = [], pi
     const tone = (now: number, base: number) => (now > base ? 'up' : now < base ? 'low' : undefined);
     const content = (
       <>
-        <HeroSprite hero={hero} flip={top !== (guest > 0)} />
+        <HeroSprite hero={hero} flip={top} inverted={top !== (guest > 0)} />
         <strong>{info.name}</strong>
         <span className="bar" aria-hidden="true"><span style={{ width: `${(100 * health) / info.health}%` }} /></span>
         <span>{away ? 'Seduced' : health > 0 ? `${health}/${info.health} HP` : 'Fallen'}</span>

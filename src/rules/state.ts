@@ -39,6 +39,8 @@ export interface Match {
   first: PlayerId;
   /** Whose card is awaited. */
   turn: PlayerId;
+  /** Whether that player has used this turn's card swap. */
+  swapped: boolean;
   players: [PlayerState, PlayerState];
   winner: PlayerId | null;
   names: [string, string];

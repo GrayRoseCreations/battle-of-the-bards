@@ -7,7 +7,7 @@ export interface SavedMatch { match: Match; seats: [Seat, Seat]; speed: Speed }
 
 // Kept for this browser tab only, so a refresh doesn't lose the match.
 // Change the number whenever the shape of a match changes.
-const KEY = 'battle-of-the-bards-match-1';
+const KEY = 'battle-of-the-bards-match-2';
 // Storage can be blocked. The match then lives here until the page closes.
 let current: SavedMatch | null = null;
 

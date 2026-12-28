@@ -1,12 +1,18 @@
 import { CARDS, getCard, type CardId } from '../data/cards';
 import { HEROES, ROLES, TARGET_ORDER, type Role } from '../data/heroes';
-import { applyCard, healUnit, sameRef, targetsFor, type Play } from './plays';
-import { fighting, has, other, statsOf, team, type Match, type PlayerId, type PlayerState, type Random, type Step, type UnitRef } from './state';
+import { applyCard, healUnit, legalPlays, sameRef, targetsFor, type Play } from './plays';
+import { fighting, has, other, statsOf, team, type Match, type PlayerId, type PlayerState, type Random, type Step, type Unit, type UnitRef } from './state';
 
 export const STARTING_HAND = 3;
 
-/** Every turn a player plays one card or discards one. */
-export type Action = ({ type: 'play' } & Play) | { type: 'discard'; card: CardId };
+export const MAX_SWAP = 2;
+
+export type Action =
+  | ({ type: 'play' } & Play)
+  /** Once a turn: discard up to 2 cards and draw as many. The turn goes on. */
+  | { type: 'swap'; cards: readonly CardId[] }
+  /** Only when nothing in hand can be played. */
+  | { type: 'end' };
 
 export function shuffle<T>(items: readonly T[], random: Random): T[] {
   const result = [...items];
@@ -25,7 +31,7 @@ export function newMatch(random: Random, names: [string, string] = ['Player 1', 
     const units = Object.fromEntries(ROLES.map((r) => [r, { health: HEROES[r].health, effects: [], seduced: 0 }])) as unknown as PlayerState['units'];
     return { bard: HEROES.bard.health, units, hand: deck.splice(0, STARTING_HAND), deck, discard: [] };
   };
-  const match: Match = { round: 0, first: 0, turn: 0, players: [newPlayer(), newPlayer()], winner: null, names, steps: [], log: [] };
+  const match: Match = { round: 0, first: 0, turn: 0, swapped: false, players: [newPlayer(), newPlayer()], winner: null, names, steps: [], log: [] };
   startRound(match, random);
   return match;
 }
@@ -37,22 +43,37 @@ export function act(before: Match, action: Action, random: Random): Match {
   const match: Match = { ...structuredClone(rest), steps: [] };
   const player = match.turn;
   const { hand, discard } = match.players[player];
-  const index = hand.indexOf(action.card);
-  if (index < 0) throw new Error('That card is not in your hand');
-  if (action.type === 'play' && !targetsFor(match, player, action.card).some((t) => sameRef(t, action.target))) {
-    throw new Error('That card cannot be played there');
-  }
-  hand.splice(index, 1);
-  discard.push(action.card);
-  const name = getCard(action.card).name;
   const actor: UnitRef = { owner: player, hero: 'bard' };
-  if (action.type === 'discard') {
-    note(match, { text: `${match.names[player]} discards ${name}.`, actor });
+  const take = (card: CardId) => {
+    const index = hand.indexOf(card);
+    if (index < 0) throw new Error('That card is not in your hand');
+    hand.splice(index, 1);
+  };
+  if (action.type === 'swap') {
+    const count = action.cards.length;
+    if (match.swapped) throw new Error('You already swapped cards this turn');
+    if (count < 1 || count > MAX_SWAP) throw new Error(`Swap 1 to ${MAX_SWAP} cards`);
+    action.cards.forEach(take);
+    // Draw first, so a reshuffle can't hand the same cards straight back.
+    draw(match.players[player], count, random);
+    match.players[player].discard.push(...action.cards);
+    match.swapped = true;
+    note(match, { text: `${match.names[player]} swaps ${count} ${count === 1 ? 'card' : 'cards'}.`, actor });
+    return match;
+  }
+  if (action.type === 'end') {
+    if (legalPlays(match, player).length > 0) throw new Error('You have a card you can play');
+    note(match, { text: `${match.names[player]} has no card to play.`, actor });
   } else {
+    if (!targetsFor(match, player, action.card).some((t) => sameRef(t, action.target))) throw new Error('That card cannot be played there');
+    take(action.card);
+    discard.push(action.card);
+    const name = getCard(action.card).name;
     const change = applyCard(match, player, action);
     const on = action.target ? ` on ${label(match, action.target)}` : '';
     note(match, { text: `${match.names[player]} plays ${name}${on}.`, actor, card: action.card, target: action.target ?? undefined, change: change || undefined });
   }
+  match.swapped = false;
   if (player === match.first) {
     match.turn = other(player);
     return match;
@@ -73,11 +94,8 @@ function note(match: Match, step: Omit<Step, 'board'>) {
   match.log.push(step.text);
 }
 
-function startRound(match: Match, random: Random) {
-  match.round += 1;
-  match.first = random() < 0.5 ? 0 : 1;
-  match.turn = match.first;
-  for (const player of match.players) {
+function draw(player: PlayerState, count: number, random: Random) {
+  for (let i = 0; i < count; i++) {
     if (player.deck.length === 0) {
       player.deck = shuffle(player.discard, random);
       player.discard = [];
@@ -85,6 +103,13 @@ function startRound(match: Match, random: Random) {
     const card = player.deck.shift();
     if (card) player.hand.push(card);
   }
+}
+
+function startRound(match: Match, random: Random) {
+  match.round += 1;
+  match.first = random() < 0.5 ? 0 : 1;
+  match.turn = match.first;
+  for (const player of match.players) draw(player, 1, random);
   match.log.push(`Round ${match.round}: ${match.names[match.first]} goes first.`);
 }
 
@@ -95,6 +120,9 @@ export function endRound(match: Match) {
     if (unit.seduced) unit.seduced -= 1;
   }
 }
+
+/** Lullaby turns a hero's ability off for the round. */
+const awake = (unit: Unit) => !has(unit, 'lullaby');
 
 type Report = (match: Match, step: Omit<Step, 'board'>) => void;
 
@@ -107,11 +135,11 @@ export function resolveHeroes(match: Match, first: PlayerId, report: Report = no
     if (!me) continue;
     const actor: UnitRef = { owner: me.owner, hero: role };
     const actions = (has(me.unit, 'haste') ? 2 : 1) - (has(me.unit, 'lullaby') ? 1 : 0);
-    if (has(me.unit, 'lullaby')) report(match, { text: `${label(match, actor)} is asleep and skips an action.`, actor });
+    if (has(me.unit, 'lullaby')) report(match, { text: `${label(match, actor)} is asleep. It skips an action and its ability is off.`, actor });
     for (let i = 0; i < actions; i++) {
       strike(match, side, role, actor, evaded, shielded, report);
       if (match.winner !== null) return;
-      if (role === 'cleric' && i === 0) pray(match, side, actor, report);
+      if (role === 'cleric' && i === 0 && awake(me.unit)) pray(match, side, actor, report);
     }
   }
 }
@@ -137,15 +165,16 @@ function strike(match: Match, side: PlayerId, role: Role, actor: UnitRef, evaded
   const { unit, hero, owner } = target;
   const ref: UnitRef = { owner, hero };
   const whom = label(match, ref);
-  if (hero === 'rogue' && !evaded.has(unit)) {
+  if (hero === 'rogue' && awake(unit) && !evaded.has(unit)) {
     evaded.add(unit);
     report(match, { text: `${who} attacks. ${whom} evades.`, actor, target: ref, change: 0 });
     return;
   }
   let damage = Math.max(0, attack - statsOf(hero, unit).armor);
-  if (hero === 'fighter') damage = Math.max(0, damage - 2);
+  if (hero === 'fighter' && awake(unit)) damage = Math.max(0, damage - 2);
   let absorbed = 0;
-  if (damage > 0 && !shielded.has(foe) && fighting(match, foe, 'wizard')) {
+  const wizard = fighting(match, foe, 'wizard');
+  if (damage > 0 && !shielded.has(foe) && wizard && awake(wizard.unit)) {
     shielded.add(foe);
     absorbed = Math.min(4, damage);
     damage -= absorbed;

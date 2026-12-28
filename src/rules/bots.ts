@@ -1,6 +1,6 @@
 import type { CardId } from '../data/cards';
 import { HEROES, type Role } from '../data/heroes';
-import { endRound, resolveHeroes, type Action } from './match';
+import { endRound, MAX_SWAP, resolveHeroes, type Action } from './match';
 import { applyCard, legalPlays, type Play } from './plays';
 import { has, other, statsOf, team, type Match, type PlayerId, type Random } from './state';
 
@@ -13,12 +13,32 @@ export const BOTS: Readonly<Record<Level, { title: string; names: readonly [stri
 };
 export const LEVELS = Object.keys(BOTS) as Level[];
 
+/** One name per bot, his or hers at random. Two bots of the same level never share it. */
+export function pickNames(seats: readonly ('human' | Level)[], random: Random): [string, string] {
+  const names: string[] = [];
+  seats.forEach((seat, i) => {
+    const options = seat === 'human' ? [`Player ${i + 1}`] : BOTS[seat].names.filter((n) => !names.includes(n));
+    names.push(options[Math.floor(random() * options.length)]!);
+  });
+  return names as [string, string];
+}
+
+const KEEP: readonly CardId[] = ['reprise', 'encore', 'seduce'];
+
 /** Bots only look at the board and their own hand. */
 export function chooseAction(match: Match, level: Level, random: Random): Action {
   const player = match.turn;
-  const plays = legalPlays(match, player).filter((play) => isUseful(match, player, play));
+  const legal = legalPlays(match, player);
+  const useful = legal.filter((play) => isUseful(match, player, play));
+  if (!match.swapped) {
+    // Swap cards that do nothing now. Better bots hold on to comeback cards.
+    const idle = match.players[player].hand.filter((card) => !useful.some((p) => p.card === card));
+    const cards = (useful.length === 0 ? idle : level === 'easy' ? [] : idle.filter((c) => !KEEP.includes(c))).slice(0, MAX_SWAP);
+    if (cards.length > 0) return { type: 'swap', cards };
+  }
+  if (legal.length === 0) return { type: 'end' };
+  const plays = useful.length > 0 ? useful : legal;
   const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
-  if (plays.length === 0) return { type: 'discard', card: pick(match.players[player].hand) };
   const wish = (card: CardId, ...heroes: Role[]) => {
     const options = plays.filter((p) => p.card === card);
     return heroes.length ? heroes.map((h) => options.find((p) => p.target?.hero === h)).find(Boolean) : options[0];

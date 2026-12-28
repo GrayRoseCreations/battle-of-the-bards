@@ -22,7 +22,7 @@ export const CARDS: readonly Card[] = [
   { id: 'seduce', name: 'Seduce', count: 1, kind: 'control', target: '1 enemy hero', text: 'Fights for you, if your own of that type has fallen. Not on the last enemy hero', rounds: 3 },
   { id: 'soothing-melody', name: 'Soothing Melody', count: 4, kind: 'heal', target: '1 ally hero or your Bard', text: 'Heals 2 Health', rounds: 0 },
   { id: 'counter-song', name: 'Counter-Song', count: 3, kind: 'control', target: 'Any 1 hero', text: 'Removes all buffs and debuffs, and ends Seduce', rounds: 0 },
-  { id: 'lullaby', name: 'Lullaby', count: 2, kind: 'debuff', target: '1 enemy hero', text: 'Skips its next action', rounds: 1 },
+  { id: 'lullaby', name: 'Lullaby', count: 2, kind: 'debuff', target: '1 enemy hero', text: 'Skips its next action. Its ability is off this round', rounds: 1 },
   { id: 'crescendo', name: 'Crescendo', count: 2, kind: 'buff', target: 'All ally heroes', text: '+1 Attack and +1 Armor', rounds: 2, attack: 1, armor: 1 },
   { id: 'mockery', name: 'Mockery', count: 2, kind: 'debuff', target: '1 enemy hero', text: '-1 Attack and -1 Armor', rounds: 2, attack: -1, armor: -1 }
 ];

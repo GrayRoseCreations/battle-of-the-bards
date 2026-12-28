@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BOTS, LEVELS, type Level } from '../rules/bots';
+import { LEVELS, pickNames, type Level } from '../rules/bots';
 import { newMatch } from '../rules/match';
 import { loadMatch, saveMatch, type Seat, type Speed } from '../savedMatch';
 
@@ -23,16 +23,14 @@ export function LobbyScreen({ onOpenSettings }: { onOpenSettings: () => void }) 
     const seat = (choice: SeatChoice, level: BotChoice): Seat =>
       choice === 'human' ? 'human' : level === 'surprise' ? randomOf(LEVELS) : level;
     const seats: [Seat, Seat] = [seat(spectating ? 'bot' : 'human', levels[0]), seat(seat2, levels[1])];
-    const names = seats.map((s, i) => (s === 'human' ? `Player ${i + 1}` : randomOf(BOTS[s].names))) as [string, string];
-    if (names[0] === names[1]) names[1] = BOTS[seats[1] as Level].names.find((n) => n !== names[0])!;
-    saveMatch({ match: newMatch(Math.random, names), seats, speed });
+    saveMatch({ match: newMatch(Math.random, pickNames(seats, Math.random)), seats, speed });
   };
   const levelPicker = (index: 0 | 1) => (
     <label className="row">
       Difficulty
       <select value={levels[index]} onChange={(e) => setLevels(levels.map((l, i) => (i === index ? e.target.value : l)) as [BotChoice, BotChoice])}>
         <option value="surprise">Surprise me</option>
-        {LEVELS.map((level) => <option key={level} value={level}>{level[0]!.toUpperCase() + level.slice(1)} ({BOTS[level].title})</option>)}
+        {LEVELS.map((level) => <option key={level} value={level}>{level[0]!.toUpperCase() + level.slice(1)}</option>)}
       </select>
     </label>
   );
