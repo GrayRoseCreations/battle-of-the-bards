@@ -4,9 +4,6 @@ import { applyCard, healUnit, sameRef, targetsFor, type Play } from './plays';
 import { fighting, has, other, statsOf, team, type Match, type PlayerId, type PlayerState, type Random, type Step, type UnitRef } from './state';
 
 export const STARTING_HAND = 3;
-/** From this round on, every hero gains 1 more Attack each round, so matches end. Off until approved. */
-export const FINALE_ROUND = Number(globalThis.process?.env?.FINALE ?? Infinity);
-export const finaleBonus = (round: number) => Math.max(0, round - FINALE_ROUND + 1);
 
 /** Every turn a player plays one card or discards one. */
 export type Action = ({ type: 'play' } & Play) | { type: 'discard'; card: CardId };
@@ -121,10 +118,15 @@ export function resolveHeroes(match: Match, first: PlayerId, report: Report = no
 
 function strike(match: Match, side: PlayerId, role: Role, actor: UnitRef, evaded: Set<object>, shielded: Set<PlayerId>, report: Report) {
   const foe = other(side);
-  const attack = statsOf(role, fighting(match, side, role)!.unit).attack + finaleBonus(match.round);
+  const { attack } = statsOf(role, fighting(match, side, role)!.unit);
   const who = label(match, actor);
   const target = TARGET_ORDER[role].map((r) => fighting(match, foe, r)).find((f) => f !== null);
   if (!target) {
+    // A seduced hero is away but not eliminated, so its Bard still can't be attacked.
+    if (ROLES.some((r) => match.players[foe].units[r].health > 0)) {
+      report(match, { text: `${who} has no one to attack.`, actor });
+      return;
+    }
     const damage = Math.min(match.players[foe].bard, Math.max(0, attack - HEROES.bard.armor));
     match.players[foe].bard -= damage;
     if (match.players[foe].bard <= 0) match.winner = side;

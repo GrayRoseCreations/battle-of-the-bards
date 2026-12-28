@@ -11,7 +11,7 @@ export function targetsFor(match: Match, player: PlayerId, card: CardId): (UnitR
     case 'inspire': case 'encourage': case 'haste': return refs(mine);
     case 'insult': case 'distract': case 'lullaby': case 'mockery': return refs(theirs);
     case 'crescendo': return mine.length ? [null] : [];
-    case 'counter-song': return refs([...mine, ...theirs].filter((f) => f.unit.effects.length > 0));
+    case 'counter-song': return refs([...mine, ...theirs].filter((f) => f.unit.effects.length > 0 || f.unit.seduced > 0));
     case 'soothing-melody': {
       const hurt = refs(mine.filter((f) => f.unit.health < HEROES[f.hero].health));
       return match.players[player].bard < HEROES.bard.health ? [...hurt, { owner: player, hero: 'bard' }] : hurt;
@@ -49,7 +49,7 @@ export function applyCard(match: Match, player: PlayerId, { card, target }: Play
   switch (card) {
     case 'reprise': revive(target!.hero); return 2;
     case 'seduce': unit.seduced = info.rounds; return 0;
-    case 'counter-song': unit.effects = []; return 0;
+    case 'counter-song': unit.effects = []; unit.seduced = 0; return 0;
     case 'soothing-melody': return healUnit(match, target!, 2);
     default: unit.effects.push({ card, left: info.rounds }); return 0;
   }

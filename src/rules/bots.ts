@@ -24,6 +24,7 @@ export function chooseAction(match: Match, level: Level, random: Random): Action
     return heroes.length ? heroes.map((h) => options.find((p) => p.target?.hero === h)).find(Boolean) : options[0];
   };
   const first = (...wishes: (Play | undefined)[]) => wishes.find(Boolean) ?? pick(plays);
+  const rescue = plays.find((p) => p.card === 'counter-song' && p.target?.owner === player && p.target.hero !== 'bard' && match.players[player].units[p.target.hero].seduced > 0);
   const play = (): Play => {
     switch (level) {
       case 'easy': {
@@ -31,11 +32,11 @@ export function chooseAction(match: Match, level: Level, random: Random): Action
         return lean.length && random() < 0.5 ? pick(lean) : pick(plays);
       }
       case 'medium': return first(
-        wish('encore'), wish('reprise', 'fighter', 'wizard', 'cleric', 'rogue'), wish('seduce'),
+        wish('encore'), rescue, wish('reprise', 'fighter', 'wizard', 'cleric', 'rogue'), wish('seduce'),
         team(match, player).length >= 3 ? wish('crescendo') : undefined,
         wish('insult', 'fighter'), wish('inspire', 'fighter', 'wizard'));
       case 'hard': return first(
-        wish('encore'), wish('seduce'), wish('reprise', 'fighter', 'wizard', 'cleric', 'rogue'),
+        wish('encore'), rescue, wish('seduce'), wish('reprise', 'fighter', 'wizard', 'cleric', 'rogue'),
         wish('insult', 'fighter'), wish('lullaby', 'wizard'), wish('distract', 'wizard'), wish('insult', 'wizard'),
         wish('inspire', 'wizard', 'fighter'), wish('lullaby', 'cleric'), wish('haste', 'fighter', 'wizard', 'rogue'), wish('crescendo'));
       case 'expert': return lookAhead(match, player, plays);
@@ -48,6 +49,7 @@ export function chooseAction(match: Match, level: Level, random: Random): Action
 function isUseful(match: Match, player: PlayerId, { card, target }: Play): boolean {
   if (card !== 'counter-song' || !target || target.hero === 'bard') return true;
   const unit = match.players[target.owner].units[target.hero];
+  if (unit.seduced) return target.owner === player;
   const base = HEROES[target.hero];
   const now = statsOf(target.hero, unit);
   const value = now.attack + now.armor - base.attack - base.armor + (has(unit, 'haste') ? 3 : 0) - (has(unit, 'lullaby') ? 3 : 0);

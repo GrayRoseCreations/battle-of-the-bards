@@ -101,6 +101,20 @@ test('Seduce borrows the matching hero for 3 rounds, then it goes home', () => {
   assert.equal(targetsFor(m, 0, 'reprise').length, 1, 'its place is free again');
 });
 
+test('Counter-Song ends Seduce, for either side', () => {
+  const taken = play(fresh(fell(0, 'fighter')), 'seduce', ref(1, 'fighter'));
+  const back = play(taken, 'counter-song', ref(1, 'fighter'));
+  assert.equal(back.players[1].units.fighter.seduced, 0);
+  assert.ok(back.log.some((l) => l.startsWith("Player 2's Fighter hits Player 1's")), 'it fights for its owner again this round');
+});
+
+test('a Bard is safe while its last living hero is seduced', () => {
+  const m = pass(play(fresh((x) => { fell(0, 'fighter')(x); fell(1, 'rogue', 'wizard', 'cleric')(x); }), 'seduce', ref(1, 'fighter')));
+  assert.equal(m.winner, null);
+  assert.equal(m.players[1].bard, 2);
+  assert.ok(m.log.some((l) => l.includes('no one to attack')));
+});
+
 test('the Bard is only hit when all 4 heroes are down, and losing it ends the match', () => {
   const m = pass(pass(fresh(fell(1, ...ROLES))));
   assert.equal(m.winner, 0);

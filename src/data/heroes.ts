@@ -32,7 +32,7 @@ export const HEROES: Readonly<Record<HeroId, Hero>> = {
 /** In the order they act. */
 export const ROLES: readonly Role[] = ['rogue', 'fighter', 'wizard', 'cleric'];
 
-/** Who each hero attacks first. The Bard is only attacked when all of them have fallen. */
+/** Who each hero attacks first. The Bard can only be attacked once all of them are eliminated. */
 export const TARGET_ORDER: Readonly<Record<Role, readonly Role[]>> = {
   fighter: ['fighter', 'wizard', 'cleric', 'rogue'],
   rogue: ['rogue', 'fighter', 'wizard', 'cleric'],
