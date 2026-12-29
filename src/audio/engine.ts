@@ -1,6 +1,7 @@
 /*
  * Sound effects and 8-bit music, made from simple waves, so there are no files to load.
- * This file is the same in every GrayRose Creations game. Each game has its own sounds.ts and songs.ts.
+ * This file is shared by the GrayRose Creations games. Each game has its own sounds.ts and songs.ts.
+ * Battle of the Bards added duels. Songs without one play as before, so this copy is safe to use in the other games.
  */
 let context: AudioContext | null = null;
 let effects: GainNode | null = null;
@@ -98,6 +99,8 @@ export interface Song {
   drums: readonly string[];
   /** Makes pairs of eighth notes long-short. 0 is even. */
   swing?: number;
+  /** Two plucked players, one in each ear. Says who has the lead in each bar. */
+  duel?: readonly ('left' | 'right' | 'both')[];
 }
 
 const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -147,6 +150,30 @@ function tone(output: AudioNode, pitch: number, start: number, length: number, v
   wave.stop(start + length + 0.01);
 }
 
+/** A banjo-like note: a sharp start that rings on after the next note begins. */
+function pluck(output: AudioNode, pitch: number, start: number, length: number, volume: number, width: number, side: number): void {
+  const ring = Math.max(0.3, length * 1.3);
+  const wave = context!.createOscillator();
+  wave.setPeriodicWave(pulse(width));
+  // Starting a touch sharp gives the twang.
+  wave.frequency.setValueAtTime(hertz(pitch + 0.35), start);
+  wave.frequency.exponentialRampToValueAtTime(hertz(pitch), start + 0.03);
+  const gain = context!.createGain();
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.003);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.35, start + 0.09);
+  gain.gain.exponentialRampToValueAtTime(0.0005, start + ring);
+  wave.connect(gain);
+  // Older phones can't place a sound left or right. They play it in the middle.
+  if (context!.createStereoPanner) {
+    const place = context!.createStereoPanner();
+    place.pan.value = side;
+    gain.connect(place).connect(output);
+  } else gain.connect(output);
+  wave.start(start);
+  wave.stop(start + ring + 0.01);
+}
+
 function drum(output: AudioNode, kind: string, start: number): void {
   if (kind === 'k') {
     const wave = context!.createOscillator();
@@ -183,12 +210,19 @@ export function playBar(song: Song, count: number, start: number, output: AudioN
   const index = count % song.chords.length;
   // Four times through before it repeats exactly: plain, fuller, lead resting for the first half, fuller.
   const pass = Math.floor(count / song.chords.length) % 4;
-  const isResting = pass === 2 && index < song.chords.length / 2;
+  const isResting = !song.duel && pass === 2 && index < song.chords.length / 2;
   const { root, steps } = chordOf(song.chords[index]!);
   const from = <T,>(lines: readonly T[]) => lines[index % lines.length]!;
   const read = (line: string) => readLine(line, song.swing).map(({ word, at, length }) => ({ word, start: start + at * song.bar, length: length * song.bar }));
 
-  if (!isResting) for (const n of read(song.lead[index]!)) {
+  const who = song.duel?.[index];
+  if (who) for (const n of read(song.lead[index]!)) {
+    const pitch = pitchOf(n.word);
+    if (who !== 'right') pluck(output, pitch, n.start, n.length, 0.15, 0.3, -0.45);
+    // Together, the second banjo plays an octave up.
+    if (who !== 'left') pluck(output, who === 'both' ? pitch + 12 : pitch, n.start, n.length, who === 'both' ? 0.05 : 0.13, 0.14, 0.45);
+  }
+  else if (!isResting) for (const n of read(song.lead[index]!)) {
     const pitch = pitchOf(n.word);
     tone(output, pitch, n.start, n.length * 0.92, 0.075, pass % 2 === 1 ? 0.5 : 0.25);
     tone(output, pitch, n.start + song.bar * 0.1875, n.length * 0.8, 0.018, 0.25);
