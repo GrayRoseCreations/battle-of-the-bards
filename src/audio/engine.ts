@@ -165,7 +165,7 @@ function pluck(output: AudioNode, pitch: number, start: number, length: number, 
   gain.gain.exponentialRampToValueAtTime(0.0005, start + ring);
   wave.connect(gain);
   // Older phones can't place a sound left or right. They play it in the middle.
-  if (context!.createStereoPanner) {
+  if ('createStereoPanner' in AudioContext.prototype) {
     const place = context!.createStereoPanner();
     place.pan.value = side;
     gain.connect(place).connect(output);
