@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MuteButton } from '../audio/AudioControls';
+import { play } from '../audio/sounds';
+import { useMatchMusic } from '../audio/useMatchMusic';
 import { CardArt, CardFace } from '../components/CardFace';
 import { TeamRow } from '../components/TeamRow';
 import { getCard } from '../data/cards';
@@ -8,6 +11,7 @@ import { legalPlays, targetsFor } from '../rules/plays';
 import { other, type Match, type PlayerId, type UnitRef } from '../rules/state';
 import type { Speed } from '../savedMatch';
 import { addMoment, newest, showUpTo, startPlayback, type Moment } from './playback';
+import { useBattleSounds } from './useBattleSounds';
 
 export const STEP_TIME: Record<Speed, number> = { slow: 2000, normal: 1200, fast: 450 };
 export const TURN_SECONDS = 60;
@@ -54,6 +58,9 @@ export function MatchTable({ moment, names, speed, controls, isLocked = false, n
     return () => clearTimeout(timer);
   }, [seq, shown, isBotTurn]);
 
+  useMatchMusic();
+  useBattleSounds(match, seq, shown, controls);
+
   const isMine = controls.includes(match.turn);
   if (waiting && sharing && holder !== turnKey) {
     return (
@@ -90,7 +97,7 @@ export function MatchTable({ moment, names, speed, controls, isLocked = false, n
 
   return (
     <main className="game">
-      <header className="row"><button type="button" className="quiet" onClick={exit.run}>{exit.label}</button><strong>Round {round}</strong><span className="muted">{speed[0]!.toUpperCase() + speed.slice(1)} speed</span></header>
+      <header className="row"><button type="button" className="quiet" onClick={exit.run}>{exit.label}</button><strong>Round {round}</strong><MuteButton /></header>
       {banner}
       <TeamRow {...props} side={other(viewer)} name={names[other(viewer)]} top />
       <div className="center-bar" role="status">
@@ -141,6 +148,8 @@ function Choose({ match, player, names, isLocked, banner, exit, send, log }: Cho
 
   const seconds = useCountdown(TURN_SECONDS, () => { if (!isLocked) send(randomAction(match, Math.random)); });
 
+  useEffect(() => play('yourTurn'), []);
+
   const startSwap = (on: boolean) => { setSwapping(on ? [] : null); setPicked(null); setTarget(null); };
   const pick = (index: number) => {
     if (swapping) {
@@ -160,7 +169,7 @@ function Choose({ match, player, names, isLocked, banner, exit, send, log }: Cho
 
   return (
     <main className="game">
-      <header className="row"><button type="button" className="quiet" onClick={exit.run}>{exit.label}</button><strong>Round {match.round}</strong><span className={seconds <= 10 ? 'low' : 'muted'}>{seconds}s left</span></header>
+      <header className="row"><button type="button" className="quiet" onClick={exit.run}>{exit.label}</button><strong>Round {match.round}</strong><span className="row"><span className={seconds <= 10 ? 'low' : 'muted'}>{seconds}s</span><MuteButton /></span></header>
       {banner}
       <TeamRow {...row} side={other(player)} name={names[other(player)]} top />
       <div className="center-bar" role="status"><p>{help}</p></div>
@@ -178,7 +187,7 @@ function Choose({ match, player, names, isLocked, banner, exit, send, log }: Cho
         {swapping ? (
           <>
             <button type="button" className="quiet" onClick={() => startSwap(false)}>Cancel</button>
-            <button type="button" className="primary" disabled={isLocked || swapping.length === 0} onClick={() => { startSwap(false); send({ type: 'swap', cards: swapping.map((i) => hand[i]!) }); }}>
+            <button type="button" className="primary" disabled={isLocked || swapping.length === 0} onClick={() => { startSwap(false); play('swap'); send({ type: 'swap', cards: swapping.map((i) => hand[i]!) }); }}>
               Swap {swapping.length || ''} {swapping.length === 1 ? 'card' : 'cards'}
             </button>
           </>
@@ -203,8 +212,11 @@ function useCountdown(from: number, onEnd: () => void): number {
   end.current = onEnd;
   useEffect(() => {
     const deadline = Date.now() + from * 1000;
+    let last = from;
     const timer = setInterval(() => {
       const now = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      if (now !== last && now > 0 && now <= 5) play('clock');
+      last = now;
       setLeft(now);
       if (now === 0) { clearInterval(timer); end.current(); }
     }, 250);
