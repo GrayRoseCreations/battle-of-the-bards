@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CardFace } from '../components/CardFace';
+import { CardArt, CardFace } from '../components/CardFace';
 import { TeamRow } from '../components/TeamRow';
 import { getCard } from '../data/cards';
 import { HEROES } from '../data/heroes';
@@ -93,6 +93,7 @@ function Table({ saved, onChange }: { saved: SavedMatch; onChange: (next: SavedM
       <div className="center-bar" role="status">
         {step ? (
           <>
+            {step.card && <CardArt id={step.card} />}
             <p>{step.text}</p>
             <button type="button" className="quiet" onClick={() => setShown(match.steps.length)}>Skip</button>
           </>

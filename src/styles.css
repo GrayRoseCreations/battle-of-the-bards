@@ -100,11 +100,13 @@ details summary { min-height: 32px; cursor: pointer; }
 .pop { position: absolute; top: 14%; right: 2px; padding: 2px 8px; border-radius: 999px; background: #15122b; color: #fff; font-size: 1rem; font-weight: 700; }
 .buff { --kind: #1f6b4a; } .debuff { --kind: #96313d; } .heal { --kind: #1d5f94; } .control { --kind: #6d3a96; }
 .chip { background: var(--kind); }
-.center-bar { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 6px; font-size: 0.95rem; text-align: center; }
+.center-bar { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 6px; font-size: 0.95rem; text-align: center; }
 .hand { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .hand li { display: grid; }
-.card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 6px; width: 100%; min-height: 136px; padding: 0 0 6px; border: 2px solid var(--kind); border-radius: 10px; background: #f6efdd; color: #241c3a; font-size: 0.78rem; font-weight: 400; line-height: 1.25; text-align: center; overflow: hidden; }
-.card strong { display: grid; place-items: center; min-height: 38px; padding: 3px 2px; background: var(--kind); color: #fff; }
+.card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 5px; width: 100%; min-height: 136px; padding: 0 0 5px; border: 2px solid var(--kind); border-radius: 10px; background: #f6efdd; color: #241c3a; font-size: 0.78rem; font-weight: 400; line-height: 1.25; text-align: center; overflow: hidden; }
+.card strong { display: grid; place-items: center; min-height: 34px; padding: 2px; background: var(--kind); color: #fff; }
+.sprite.art { width: 100%; height: auto; aspect-ratio: 3 / 2; }
+.center-bar .art { flex: 0 0 72px; width: 72px; border-radius: 6px; overflow: hidden; }
 .card-text { flex: 1; padding: 0 4px; font-weight: 600; }
 .card-foot { padding: 0 3px; color: #5a4f70; font-size: 0.68rem; }
 button.card[aria-pressed='true'] { border-color: var(--accent-text); outline: 3px solid var(--accent-text); translate: 0 -4px; }

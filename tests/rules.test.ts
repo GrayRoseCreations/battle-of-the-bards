@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { getCard, type CardId } from '../src/data/cards';
 import { ROLES } from '../src/data/heroes';
@@ -214,4 +215,8 @@ test('a stronger bot beats a weaker one', () => {
 
 test('timed cards all say how long they last', () => {
   for (const id of new Set(buildDeck())) assert.equal(getCard(id).rounds > 0, Boolean(getCard(id).attack || getCard(id).armor || ['haste', 'lullaby', 'seduce'].includes(id)));
+});
+
+test('every card has both pictures', () => {
+  for (const id of new Set(buildDeck())) for (const pose of [1, 2]) assert.ok(existsSync(`public/cards/${id}-${pose}.png`), `${id}-${pose}`);
 });
