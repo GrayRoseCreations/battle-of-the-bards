@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CardArt, CardFace } from '../components/CardFace';
 import { TeamRow } from '../components/TeamRow';
 import { getCard } from '../data/cards';
@@ -112,7 +112,7 @@ function Table({ saved, onChange }: { saved: SavedMatch; onChange: (next: SavedM
   );
 }
 
-interface ChooseProps { saved: SavedMatch; player: PlayerId; names: [string, string]; send: (action: Action) => void; log: React.ReactNode }
+interface ChooseProps { saved: SavedMatch; player: PlayerId; names: [string, string]; send: (action: Action) => void; log: ReactNode }
 
 /** Pick a card, then who it is for, then confirm. */
 function Choose({ saved: { match }, player, names, send, log }: ChooseProps) {
