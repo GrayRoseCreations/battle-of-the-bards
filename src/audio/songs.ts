@@ -4,7 +4,7 @@ import type { Song } from './engine';
 
 /** The duel theme at an easy, front-porch pace. */
 export const MENU_SONG: Song = {
-  bar: 2.4,
+  bar: 1.95,
   swing: 0.3,
   chords: [
     'G', 'G', 'C', 'G', 'G', 'Em', 'A7', 'D',
@@ -39,7 +39,7 @@ export const MENU_SONG: Song = {
 
 /** The duel. */
 export const MATCH_SONG: Song = {
-  bar: 1.72,
+  bar: 1.4,
   chords: [
     'G', 'G', 'G', 'G', 'C', 'C', 'D', 'D',
     'G', 'G', 'F', 'F', 'C', 'C', 'D7', 'D7',

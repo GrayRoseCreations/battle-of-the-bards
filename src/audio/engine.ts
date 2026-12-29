@@ -152,18 +152,23 @@ function tone(output: AudioNode, pitch: number, start: number, length: number, v
 
 /** A banjo-like note: a sharp start that rings on after the next note begins. */
 function pluck(output: AudioNode, pitch: number, start: number, length: number, volume: number, width: number, side: number): void {
-  const ring = Math.max(0.3, length * 1.3);
+  const ring = Math.max(0.26, length * 1.2);
   const wave = context!.createOscillator();
   wave.setPeriodicWave(pulse(width));
-  // Starting a touch sharp gives the twang.
-  wave.frequency.setValueAtTime(hertz(pitch + 0.35), start);
-  wave.frequency.exponentialRampToValueAtTime(hertz(pitch), start + 0.03);
+  // The twang: each note starts sharp and snaps down, and a nasal peak rings like a banjo's drum head.
+  wave.frequency.setValueAtTime(hertz(pitch + 1.1), start);
+  wave.frequency.exponentialRampToValueAtTime(hertz(pitch), start + 0.045);
+  const head = context!.createBiquadFilter();
+  head.type = 'peaking';
+  head.frequency.value = 2100;
+  head.Q.value = 1.4;
+  head.gain.value = 10;
   const gain = context!.createGain();
   gain.gain.setValueAtTime(0, start);
   gain.gain.linearRampToValueAtTime(volume, start + 0.003);
-  gain.gain.exponentialRampToValueAtTime(volume * 0.35, start + 0.09);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.28, start + 0.07);
   gain.gain.exponentialRampToValueAtTime(0.0005, start + ring);
-  wave.connect(gain);
+  wave.connect(head).connect(gain);
   // Older phones can't place a sound left or right. They play it in the middle.
   if ('createStereoPanner' in AudioContext.prototype) {
     const place = context!.createStereoPanner();
@@ -172,6 +177,14 @@ function pluck(output: AudioNode, pitch: number, start: number, length: number, 
   } else gain.connect(output);
   wave.start(start);
   wave.stop(start + ring + 0.01);
+  // The metal pick hitting the string.
+  const pick = context!.createBufferSource();
+  pick.buffer = hiss;
+  const bright = context!.createBiquadFilter();
+  bright.type = 'bandpass';
+  bright.frequency.value = 3800;
+  pick.connect(bright).connect(fade(start, 0.018, volume * 0.5, output));
+  pick.start(start, Math.random() * 0.5, 0.03);
 }
 
 function drum(output: AudioNode, kind: string, start: number): void {
@@ -218,9 +231,9 @@ export function playBar(song: Song, count: number, start: number, output: AudioN
   const who = song.duel?.[index];
   if (who) for (const n of read(song.lead[index]!)) {
     const pitch = pitchOf(n.word);
-    if (who !== 'right') pluck(output, pitch, n.start, n.length, 0.15, 0.3, -0.45);
+    if (who !== 'right') pluck(output, pitch, n.start, n.length, 0.14, 0.16, -0.45);
     // Together, the second banjo plays an octave up.
-    if (who !== 'left') pluck(output, who === 'both' ? pitch + 12 : pitch, n.start, n.length, who === 'both' ? 0.05 : 0.13, 0.14, 0.45);
+    if (who !== 'left') pluck(output, who === 'both' ? pitch + 12 : pitch, n.start, n.length, who === 'both' ? 0.045 : 0.125, 0.09, 0.45);
   }
   else if (!isResting) for (const n of read(song.lead[index]!)) {
     const pitch = pitchOf(n.word);
