@@ -65,7 +65,25 @@ test('cards last the rounds printed on them, counting the round played', () => {
   let m = pass(play(fresh(), 'distract', ref(1, 'fighter')));
   assert.equal(statsOf('fighter', m.players[1].units.fighter).attack, 7);
   m = pass(pass(m)); assert.equal(m.players[1].units.fighter.effects.length, 1);
+  m = pass(pass(m)); assert.equal(m.players[1].units.fighter.effects.length, 1);
   m = pass(pass(m)); assert.equal(m.players[1].units.fighter.effects.length, 0);
+});
+
+test('timed cards last this many rounds', () => {
+  const timed = [...new Set(buildDeck())].map((id) => [id, getCard(id).rounds] as const).filter(([, rounds]) => rounds > 0);
+  assert.deepEqual(Object.fromEntries(timed), {
+    inspire: 3, encourage: 3, insult: 3, distract: 4, haste: 2, seduce: 4, lullaby: 2, crescendo: 3, mockery: 3
+  });
+});
+
+test('Haste and Lullaby work in both of their rounds', () => {
+  const count = (m: Match, text: string) => m.log.filter((l) => l.includes(text)).length;
+  const run = (m: Match) => { for (let i = 0; i < 5; i++) m = pass(m); return m; };
+  const asleep = run(play(fresh(), 'lullaby', ref(1, 'rogue')));
+  assert.equal(count(asleep, "Player 2's Rogue is asleep"), 2);
+  assert.equal(asleep.round, 4);
+  const fast = run(play(fresh(), 'haste', ref(0, 'rogue')));
+  assert.equal(count(fast, "Player 1's Rogue attacks") + count(fast, "Player 1's Rogue hits"), 5, '2, then 2, then back to 1');
 });
 
 test('the same card stacks and stats stop at 0', () => {
@@ -131,12 +149,12 @@ test('Encore needs the enemy to have 2 more living heroes', () => {
   assert.deepEqual(health(m, 0), [2, 10, 2, 8]);
 });
 
-test('Seduce borrows the matching hero for 3 rounds, then it goes home', () => {
+test('Seduce borrows the matching hero for 4 rounds, then it goes home', () => {
   assert.deepEqual(targetsFor(fresh(), 0, 'seduce'), []);
   let m = play(fresh(fell(0, 'fighter')), 'seduce', ref(1, 'fighter'));
   assert.deepEqual(targetsFor(m, 0, 'reprise'), [], 'its place is taken');
-  m = pass(m); assert.equal(m.players[1].units.fighter.seduced, 2);
-  endRound(m); endRound(m);
+  m = pass(m); assert.equal(m.players[1].units.fighter.seduced, 3);
+  endRound(m); endRound(m); endRound(m);
   assert.equal(m.players[1].units.fighter.seduced, 0);
   assert.equal(targetsFor(m, 0, 'reprise').length, 1, 'its place is free again');
 });

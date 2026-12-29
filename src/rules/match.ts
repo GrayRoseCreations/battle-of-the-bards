@@ -121,7 +121,7 @@ export function endRound(match: Match) {
   }
 }
 
-/** Lullaby turns a hero's ability off for the round. */
+/** Lullaby turns a hero's ability off while it lasts. */
 const awake = (unit: Unit) => !has(unit, 'lullaby');
 
 type Report = (match: Match, step: Omit<Step, 'board'>) => void;
