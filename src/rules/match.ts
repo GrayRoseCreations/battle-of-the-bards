@@ -86,6 +86,13 @@ export function act(before: Match, action: Action, random: Random): Match {
   return match;
 }
 
+/** What the game plays for someone whose time ran out. */
+export function randomAction(match: Match, random: Random): Action {
+  const plays = legalPlays(match, match.turn);
+  const play = plays[Math.floor(random() * plays.length)];
+  return play ? { type: 'play', ...play } : { type: 'end' };
+}
+
 export const label = (match: Match, { owner, hero }: UnitRef) => `${match.names[owner]}'s ${HEROES[hero].name}`;
 
 function note(match: Match, step: Omit<Step, 'board'>) {

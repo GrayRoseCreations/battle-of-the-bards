@@ -27,3 +27,9 @@ export function saveMatch(saved: SavedMatch): void {
     // Kept in memory instead.
   }
 }
+
+/** Names for the board, with each bot's difficulty. */
+export const boardNames = ({ names }: Match, seats: readonly [Seat, Seat]) => names.map((name, i) => {
+  const seat = seats[i]!;
+  return seat === 'human' ? name : `${name} (${seat[0]!.toUpperCase() + seat.slice(1)} bot)`;
+}) as [string, string];

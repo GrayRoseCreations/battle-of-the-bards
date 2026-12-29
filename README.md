@@ -14,4 +14,6 @@ Needs Node.js 22.12 or newer.
 
 The rules come from "Battle of the Bards - Consolidated Game Design Document" in Google Drive.
 
+Online play uses the Firebase project shared by all Game Hub games. Its settings and database rules live in the `killer-escape` repo. The host's device runs the match.
+
 Every push to `main` deploys the site to GitHub Pages. This needs Settings > Pages > Source set to "GitHub Actions".
