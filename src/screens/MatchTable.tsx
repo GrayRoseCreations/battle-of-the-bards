@@ -10,6 +10,7 @@ import { MAX_SWAP, randomAction, type Action } from '../rules/match';
 import { legalPlays, targetsFor } from '../rules/plays';
 import { other, type Match, type PlayerId, type UnitRef } from '../rules/state';
 import type { Speed } from '../savedMatch';
+import { useStats } from '../stats';
 import { addMoment, newest, showUpTo, startPlayback, type Moment } from './playback';
 import { useBattleSounds } from './useBattleSounds';
 
@@ -59,6 +60,7 @@ export function MatchTable({ moment, names, speed, controls, isLocked = false, n
   }, [seq, shown, isBotTurn]);
 
   useMatchMusic();
+  useStats({ match: moment.match, names, seats: controls, isHost: onPlayAgain !== undefined });
   useBattleSounds(match, seq, shown, controls);
 
   const isMine = controls.includes(match.turn);
